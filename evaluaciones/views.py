@@ -147,3 +147,18 @@ Información disponible:
         'evaluaciones:result',
         pk=e.pk
     )
+
+def api_evaluations(request):
+
+    return JsonResponse({
+        'results': [
+            {
+                'id': e.id,
+                'unit': e.unit,
+                'date': e.application_date,
+                'score': e.results.get('global_score'),
+                'level': e.results.get('global_level')
+            }
+            for e in Evaluation.objects.order_by('-created_at')[:100]
+        ]
+    })
