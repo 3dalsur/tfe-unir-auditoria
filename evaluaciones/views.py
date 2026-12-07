@@ -1,4 +1,5 @@
-import json, os
+import json
+import os
 from django.http import JsonResponse
 from django.shortcuts import render,redirect,get_object_or_404
 from django.views.decorators.http import require_POST
@@ -55,17 +56,94 @@ def result(request,pk):
     e=get_object_or_404(Evaluation,pk=pk); chart=json.dumps({'labels':list(e.results['components'].keys()),'values':[x['score'] for x in e.results['components'].values()]})
     return render(request,'evaluaciones/result.html',{'e':e,'chart':chart})
 @require_POST
-def generate_ai_report(request,pk):
-    e=get_object_or_404(Evaluation,pk=pk); data=e.results
-    fallback=f"INFORME EJECUTIVO DE CONTROL INTERNO\n\nResultado global: {data['global_score']}/5 ({data['global_level']}).\n\nHallazgos prioritarios: {len(data['low_items'])} ítems obtuvieron puntaje 1 o 2. Se recomienda asignar responsable, plazo y evidencia verificable a cada acción de mejora, priorizando los componentes con menor resultado.\n\nConclusión: el nivel obtenido debe interpretarse junto con la evidencia documental y las observaciones del auditor."
-    key=os.getenv('OPENAI_API_KEY')
+def generate_ai_report(request, pk):
+
+    e = get_object_or_404(Evaluation, pk=pk)
+    data = e.results
+
+    fallback = f"""
+INFORME EJECUTIVO DE CONTROL INTERNO
+
+Resultado global: {data['global_score']}/5 ({data['global_level']}).
+
+Hallazgos prioritarios: {len(data['low_items'])} ítems obtuvieron puntaje 1 o 2.
+
+Se recomienda asignar responsable, plazo y evidencia verificable a cada acción de mejora.
+
+Conclusión: el nivel obtenido debe interpretarse junto con la evidencia documental y las observaciones del auditor.
+"""
+
+    key = os.getenv("GEMINI_API_KEY")
+
     if key:
+
         try:
-            from openai import OpenAI
-            prompt='Redacta en español un informe formal de auditoría interna municipal basado solo en estos datos. Incluye resumen ejecutivo, alcance, resultados por componente, hallazgos, riesgos, recomendaciones priorizadas y conclusión. No inventes evidencia. Datos: '+json.dumps({'general':{'entidad':e.entity,'unidad':e.unit,'periodo':e.period,'auditor':e.auditor},'results':data},ensure_ascii=False)
-            e.ai_report=OpenAI(api_key=key).responses.create(model=os.getenv('OPENAI_MODEL','gpt-5-mini'),input=prompt).output_text
-        except Exception as ex:e.ai_report=fallback+'\n\nNota técnica: no fue posible consultar el servicio de IA.'
-    else:e.ai_report=fallback+'\n\nPara ampliar este texto con IA configure OPENAI_API_KEY en el servidor.'
-    e.save(update_fields=['ai_report']);return redirect('evaluaciones:result',pk=pk)
-def api_evaluations(request):
-    return JsonResponse({'results':[{'id':e.id,'unit':e.unit,'date':e.application_date,'score':e.results.get('global_score'),'level':e.results.get('global_level')} for e in Evaluation.objects.order_by('-created_at')[:100]]})
+
+            from google import genai
+
+            client = genai.Client(
+                api_key=key
+            )
+
+            prompt = f"""
+Actúa como Auditor Interno Senior especializado en control interno.
+
+Genera un informe profesional en español.
+
+Estructura:
+
+1. Resumen ejecutivo
+2. Objetivo
+3. Alcance
+4. Metodología
+5. Resultados por componente
+6. Hallazgos relevantes
+7. Riesgos detectados
+8. Recomendaciones
+9. Plan de mejora priorizado
+10. Conclusión
+
+No inventes antecedentes.
+
+Información disponible:
+
+{json.dumps({
+    "entidad": e.entity,
+    "unidad": e.unit,
+    "periodo": e.period,
+    "auditor": e.auditor,
+    "resultados": data
+}, ensure_ascii=False)}
+"""
+
+            response = client.models.generate_content(
+                model=os.getenv(
+                    "GEMINI_MODEL",
+                    "gemini-2.5-flash"
+                ),
+                contents=prompt
+            )
+
+            e.ai_report = response.text
+
+        except Exception as ex:
+
+            e.ai_report = (
+                fallback
+                + "\n\nERROR GEMINI:\n"
+                + str(ex)
+            )
+
+    else:
+
+        e.ai_report = (
+            fallback
+            + "\n\nNo se encontró GEMINI_API_KEY configurada."
+        )
+
+    e.save(update_fields=["ai_report"])
+
+    return redirect(
+        'evaluaciones:result',
+        pk=e.pk
+    )
