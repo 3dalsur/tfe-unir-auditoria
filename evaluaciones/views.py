@@ -116,13 +116,32 @@ Información disponible:
 }, ensure_ascii=False)}
 """
 
-            response = client.models.generate_content(
-                model=os.getenv(
-                    "GEMINI_MODEL",
-                    "gemini-2.5-flash"
-                ),
-                contents=prompt
-            )
+            modelos = [
+                "gemini-3.5-flash-lite",
+                "gemini-3.5-flash",
+            ]
+
+            ultimo_error = None
+
+            for modelo in modelos:
+
+                try:
+
+                    response = client.models.generate_content(
+                        model=modelo,
+                        contents=prompt
+                    )
+
+                    e.ai_report = response.text
+                    break
+
+                except Exception as ex:
+
+                    ultimo_error = ex
+
+            else:
+
+                raise ultimo_error
 
             e.ai_report = response.text
 
@@ -162,3 +181,25 @@ def api_evaluations(request):
             for e in Evaluation.objects.order_by('-created_at')[:100]
         ]
     })
+
+@require_POST
+def update_notes(request, pk):
+
+    e = get_object_or_404(
+        Evaluation,
+        pk=pk
+    )
+
+    e.auditor_notes = request.POST.get(
+        "auditor_notes",
+        ""
+    ).strip()
+
+    e.save(
+        update_fields=["auditor_notes"]
+    )
+
+    return redirect(
+        "evaluaciones:result",
+        pk=e.pk
+    )

@@ -395,3 +395,11 @@ footer{
         display:block;
     }
 }
+.alert-warning{
+    background:#fff4d6;
+    border:1px solid #ffd54f;
+    color:#6b5600;
+    padding:15px;
+    border-radius:8px;
+    margin-bottom:15px;
+}

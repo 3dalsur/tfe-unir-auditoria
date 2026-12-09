@@ -1,1 +1,420 @@
-{% extends 'evaluaciones/base.html' %}{% block content %}<div class="result-head"><div><h1>Resultado de evaluación</h1><p>{{e.entity}} · {{e.unit}} · {{e.application_date}}</p></div><div class="kpi"><span>IGCI</span><strong>{{e.results.global_score}}</strong><em>{{e.results.global_level}}</em></div></div><div class="two"><section class="card"><h2>Componentes</h2><canvas id="chart"></canvas><div class="table"><table><tr><th>Componente</th><th>A</th><th>B</th><th>IRC</th><th>ICk</th><th>Nivel</th></tr>{% for name,r in e.results.components.items %}<tr><td>{{name}}</td><td>{{r.A|default:'—'}}</td><td>{{r.B|default:'—'}}</td><td>{{r.IRC|default:'—'}}</td><td><b>{{r.score}}</b></td><td>{{r.level}}</td></tr>{% endfor %}</table></div></section><section class="card"><h2>Informe</h2>{% if e.ai_report %}<pre class="report">{{e.ai_report}}</pre><button class="btn" onclick="window.print()">Imprimir / Guardar PDF</button>{% else %}<p>Genere un borrador de informe a partir de los resultados registrados.</p><form method="post" action="{% url 'evaluaciones:ai' e.id %}">{% csrf_token %}<button class="btn primary">Preparar informe con IA</button></form>{% endif %}</section></div><section class="card"><h2>Plan de mejora sugerido</h2><p>{{e.results.low_items|length}} ítems con puntaje 1 o 2.</p><div class="table"><table><tr><th>Código</th><th>Hallazgo</th><th>Puntaje</th><th>Acción requerida</th></tr>{% for x in e.results.low_items %}<tr><td>{{x.code}}</td><td>{{x.item}}</td><td>{{x.score}}</td><td>Definir responsable, plazo, evidencia y seguimiento.</td></tr>{% empty %}<tr><td colspan="4">No hay ítems críticos por puntaje.</td></tr>{% endfor %}</table></div></section>{% endblock %}{% block scripts %}<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7"></script><script>const d={{chart|safe}};new Chart(document.getElementById('chart'),{type:'radar',data:{labels:d.labels,datasets:[{label:'Puntaje',data:d.values,fill:true,backgroundColor:'rgba(12,91,157,.18)',borderColor:'#0c5b9d'}]},options:{scales:{r:{min:0,max:5,ticks:{stepSize:1}}}}});</script>{% endblock %}
+{% extends 'evaluaciones/base.html' %}
+
+{% block title %}
+Resultado de Evaluación
+{% endblock %}
+
+{% block content %}
+
+<div class="result-head">
+
+    <div>
+
+        <h1>Resultado de Evaluación</h1>
+
+        <p>
+            {{ e.entity }}
+            ·
+            {{ e.unit }}
+            ·
+            {{ e.application_date }}
+        </p>
+
+    </div>
+
+    <div class="kpi">
+
+        <span>IGCI</span>
+
+        <strong>
+            {{ e.results.global_score }}
+        </strong>
+
+        <em>
+            {{ e.results.global_level }}
+        </em>
+
+    </div>
+
+</div>
+
+<div class="two">
+
+    <section class="card">
+
+        <h2>
+            Resultados por Componente
+        </h2>
+
+        <canvas id="chart"></canvas>
+
+        <div class="table">
+
+            <table>
+
+                <tr>
+                    <th>Componente</th>
+                    <th>A</th>
+                    <th>B</th>
+                    <th>IRC</th>
+                    <th>ICk</th>
+                    <th>Nivel</th>
+                </tr>
+
+                {% for name,r in e.results.components.items %}
+
+                <tr>
+
+                    <td>{{ name }}</td>
+
+                    <td>{{ r.A|default:"—" }}</td>
+
+                    <td>{{ r.B|default:"—" }}</td>
+
+                    <td>{{ r.IRC|default:"—" }}</td>
+
+                    <td>
+                        <strong>{{ r.score }}</strong>
+                    </td>
+
+                    <td>{{ r.level }}</td>
+
+                </tr>
+
+                {% endfor %}
+
+            </table>
+
+        </div>
+
+    </section>
+
+    <section class="card">
+
+        <h2>
+            Información General
+        </h2>
+
+        <table>
+
+            <tr>
+                <th>Entidad</th>
+                <td>{{ e.entity }}</td>
+            </tr>
+
+            <tr>
+                <th>Unidad</th>
+                <td>{{ e.unit }}</td>
+            </tr>
+
+            <tr>
+                <th>Informante</th>
+                <td>{{ e.informant }}</td>
+            </tr>
+
+            <tr>
+                <th>Periodo</th>
+                <td>{{ e.period }}</td>
+            </tr>
+
+            <tr>
+                <th>Auditor</th>
+                <td>{{ e.auditor }}</td>
+            </tr>
+
+            <tr>
+                <th>Fecha</th>
+                <td>{{ e.application_date }}</td>
+            </tr>
+
+        </table>
+
+    </section>
+
+</div>
+
+<section class="card">
+
+    <h2>
+        Observaciones y Alcances del Auditor
+    </h2>
+
+    {% if e.auditor_notes %}
+
+        <div class="report">
+            {{ e.auditor_notes|linebreaks }}
+        </div>
+
+    {% else %}
+
+        <p>
+            No se registraron observaciones para esta evaluación.
+        </p>
+
+    {% endif %}
+
+</section>
+
+<section class="card">
+
+    <h2>
+        Plan de Mejora Sugerido
+    </h2>
+
+    <p>
+
+        Se detectaron
+        <strong>{{ e.results.low_items|length }}</strong>
+        ítems con puntaje 1 o 2.
+
+    </p>
+
+    <div class="table">
+
+        <table>
+
+            <tr>
+                <th>Código</th>
+                <th>Hallazgo</th>
+                <th>Puntaje</th>
+                <th>Acción Recomendada</th>
+            </tr>
+
+            {% for item in e.results.low_items %}
+
+            <tr>
+                <td>{{ item.code }}</td>
+                <td>{{ item.item }}</td>
+                <td>{{ item.score }}</td>
+                <td>
+                    Definir responsable, plazo, evidencia y seguimiento.
+                </td>
+            </tr>
+
+            {% empty %}
+
+            <tr>
+                <td colspan="4">
+                    No existen hallazgos críticos.
+                </td>
+            </tr>
+
+            {% endfor %}
+
+        </table>
+
+    </div>
+
+</section>
+
+<section class="card">
+
+    <h2>
+        Observaciones y Alcances del Auditor
+    </h2>
+
+    {% if e.auditor_notes %}
+
+        <div class="report">
+
+            {{ e.auditor_notes|linebreaks }}
+
+        </div>
+
+        <form
+            method="post"
+            action="{% url 'evaluaciones:update_notes' e.id %}"
+            style="margin-top:20px;"
+        >
+
+            {% csrf_token %}
+
+            <textarea
+                name="auditor_notes"
+                rows="8"
+                style="width:100%;"
+            >{{ e.auditor_notes }}</textarea>
+
+            <br><br>
+
+            <button
+                type="submit"
+                class="btn"
+            >
+                Actualizar Observaciones
+            </button>
+
+        </form>
+
+    {% else %}
+
+        <div class="alert-warning">
+
+            <strong>
+                Antes de generar el informe IA debe registrar observaciones del auditor.
+            </strong>
+
+        </div>
+
+        <form
+            method="post"
+            action="{% url 'evaluaciones:update_notes' e.id %}"
+        >
+
+            {% csrf_token %}
+
+            <textarea
+                name="auditor_notes"
+                rows="10"
+                style="width:100%;"
+                placeholder="Ingrese aquí observaciones, alcance, limitaciones, procedimientos ejecutados, evidencia revisada, riesgos detectados o cualquier nota relevante."
+            ></textarea>
+
+            <br><br>
+
+            <button
+                type="submit"
+                class="btn primary"
+            >
+                Guardar Observaciones
+            </button>
+
+        </form>
+
+    {% endif %}
+
+</section>
+
+<section class="card">
+
+    <h2>
+        Informe Inteligente
+    </h2>
+
+    {% if not e.auditor_notes %}
+
+        <div
+            style="
+                background:#fff4d6;
+                border:1px solid #ffd54f;
+                padding:15px;
+                border-radius:8px;
+            "
+        >
+
+            Debe completar y guardar las observaciones del auditor antes de utilizar la Inteligencia Artificial.
+
+        </div>
+
+    {% else %}
+
+        {% if e.ai_report %}
+
+            <pre class="report">
+
+{{ e.ai_report }}
+
+            </pre>
+
+            <div style="margin-top:20px;">
+
+                <button
+                    class="btn"
+                    onclick="window.print();"
+                >
+                    Imprimir / Guardar PDF
+                </button>
+
+                <form
+                    method="post"
+                    action="{% url 'evaluaciones:ai' e.id %}"
+                    style="display:inline-block;"
+                >
+
+                    {% csrf_token %}
+
+                    <button
+                        type="submit"
+                        class="btn primary"
+                    >
+                        Regenerar Informe IA
+                    </button>
+
+                </form>
+
+            </div>
+
+        {% else %}
+
+            <p>
+
+                Las observaciones fueron registradas correctamente.
+                Puede generar el informe mediante Inteligencia Artificial.
+
+            </p>
+
+            <form
+                method="post"
+                action="{% url 'evaluaciones:ai' e.id %}"
+            >
+
+                {% csrf_token %}
+
+                <button
+                    type="submit"
+                    class="btn primary"
+                >
+                    Generar Informe IA
+                </button>
+
+            </form>
+
+        {% endif %}
+
+    {% endif %}
+
+</section>
+
+{% endblock %}
+
+{% block scripts %}
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+
+const d = {{ chart|safe }};
+
+new Chart(
+    document.getElementById('chart'),
+    {
+        type: 'radar',
+        data: {
+            labels: d.labels,
+            datasets: [{
+                label: 'Puntaje',
+                data: d.values,
+                fill: true,
+                backgroundColor: 'rgba(12,91,157,.18)',
+                borderColor: '#0c5b9d',
+                pointBackgroundColor: '#0c5b9d'
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                r: {
+                    min: 0,
+                    max: 5,
+                    ticks: {
+                        stepSize: 1
+                    }
+                }
+            }
+        }
+    }
+);
+
+</script>
+
+{% endblock %}
