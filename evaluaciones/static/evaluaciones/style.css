@@ -403,3 +403,45 @@ footer{
     border-radius:8px;
     margin-bottom:15px;
 }
+@media print {
+
+    body {
+        background: white;
+    }
+
+    .card {
+        page-break-inside: avoid;
+        break-inside: avoid;
+        margin-bottom: 20px;
+    }
+
+    .report {
+        page-break-inside: auto;
+        white-space: pre-wrap;
+    }
+
+    h1, h2, h3 {
+        page-break-after: avoid;
+    }
+
+    table {
+        page-break-inside: auto;
+    }
+
+    tr {
+        page-break-inside: avoid;
+        page-break-after: auto;
+    }
+
+    .result-head,
+    .two,
+    section {
+        break-inside: avoid;
+    }
+
+    canvas {
+        max-width: 100%;
+        page-break-inside: avoid;
+    }
+
+}
